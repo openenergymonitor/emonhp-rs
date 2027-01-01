@@ -134,7 +134,7 @@ These steps start from a standard [emonSD image](https://docs.openenergymonitor.
     > [!NOTE]
     > On the emonHP2, GPIO4 is the RS485 transmit pin (UART3 TX). If `button_gpio` is left at 4, emonPiLCD detects that UART3 is enabled (`/dev/ttyAMA3` exists) and does not attach the button, so the Modbus meters keep working. It logs an error in `/var/log/emonpilcd/emonpilcd.log` asking for `button_gpio = 17`. If the button does nothing, check for this message.
 
-The rest of the setup (device templates, feeds and the My Heatpump app) is the same as for the first emonHP: see the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html). The one difference is the DHW status input: emonHP2 reads it on pin 13, so the input on the `gpio` node is `pin13`, not `pin15`. Use the **DHW Diverter digital (emonHP2)** device template for the `gpio` node, not the v1 **DHW Diverter digital** template. Both log to `heatpump_dhw`.
+The rest of the setup (device templates, feeds and the My Heatpump app) is the same as for the first emonHP: see the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html). The difference is the `gpio` node. emonHP2 reads the DHW status input on pin 13, so that input is `pin13`, not `pin15`, and it also has a `pin12` input for the M-Bus fault line (see [M-Bus power and faults](#m-bus-power-and-faults)). Use the **emonHP2 DHW status and M-Bus fault** device template for the `gpio` node, not the v1 **DHW Diverter digital** template. It logs DHW status to `heatpump_dhw`, as on the first emonHP, and the M-Bus fault to `heatpump_mbus_fault`.
 
 ### M-Bus power and faults
 
@@ -143,8 +143,10 @@ The rest of the setup (device templates, feeds and the My Heatpump app) is the s
 - The bus **stays off** until it is re-enabled over the command port with `b1`, or the fault is cleared with `i4` (which leaves the bus off; send `b1` to turn it back on). Fix the wiring fault first.
 - While the bus is off, emonHub will log M-Bus read failures and heat meter inputs will stop updating.
 
+The emonHP2 emonHub configuration reads the interrupt line with a second digital input interfacer, `[[mbus_fault]]`. This gives an input `pin12` on the `gpio` node: `1` while the bus is switched off due to a fault, `0` otherwise. With the emonHP2 device template it is logged to the `heatpump_mbus_fault` feed, so a gap in the heat data can be matched to an M-Bus fault, including remotely. On the display, the emonHP Data page shows `HEAT: M-Bus FAULT` instead of the heat reading while the fault is present (emonPiLCD `unify-lcd` branch).
+
 > [!NOTE]
-> Nothing on the Pi uses the GPIO18 interrupt yet, so a fault is currently only visible on the LED, in the emonHub log, or by sending `b` or `i` over the command port.
+> Nothing re-enables the bus automatically yet: after fixing the fault, send `b1` over the command port.
 
 To send commands, open the command port with any serial terminal, for example `picocom` (`sudo apt install picocom`):
 
