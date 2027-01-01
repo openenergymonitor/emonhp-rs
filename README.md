@@ -16,13 +16,15 @@ The emonHP has a small command set, accessible through the UART on the Pi's GPIO
 - `i<x>`    : x = blank -> show interrupt state, x = `4` -> clear MBus interrupt.
 - `v`       : display version information.
 
-> [!IMPORTANT]
-> `h` removes power from the Raspberry Pi after a 30 second countdown, whatever the Pi is doing. Nothing on the Pi shuts it down by itself, so shut the Pi down within the countdown:
+> [!NOTE]
+> `h` is optional. Normally, shut down the same way as on the first emonHP: use the Shutdown page on the display (or `sudo poweroff`), wait for the Pi to halt, then unplug. The board keeps the Pi powered until `h` is sent, so without it nothing changes.
+>
+> `h` is only needed if you want the Pi's power switched off, rather than the Pi left halted. It removes power from the Pi after a 30 second countdown, whatever the Pi is doing, and does not shut Linux down. If you use it:
 >
 > 1. Send `h` over the command port.
-> 2. Run `sudo poweroff` on the Pi straight away.
+> 2. Run `sudo poweroff` on the Pi straight away, so Linux has shut down before the countdown ends.
 >
-> Do it in this order: once the Pi has powered off there is no way to send `h`. Power must be cycled to turn the emonHP back on.
+> Once the Pi has powered off there is no way to send `h`, so it must be in this order. Unplug and reconnect the USB-C power to turn the emonHP back on.
 
 ## Installing the firmware
 
