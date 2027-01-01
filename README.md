@@ -16,8 +16,13 @@ The emonHP has a small command set, accessible through the UART on the Pi's GPIO
 - `i<x>`    : x = blank -> show interrupt state, x = `4` -> clear MBus interrupt.
 - `v`       : display version information.
 
-> [!NOTE]
-> A countdown will be provided for safe shut down after the `h` command. Power must be cycled to turn the emonHP back on.
+> [!IMPORTANT]
+> `h` removes power from the Raspberry Pi after a 30 second countdown, whatever the Pi is doing. Nothing on the Pi shuts it down by itself, so shut the Pi down within the countdown:
+>
+> 1. Send `h` over the command port.
+> 2. Run `sudo poweroff` on the Pi straight away.
+>
+> Do it in this order: once the Pi has powered off there is no way to send `h`. Power must be cycled to turn the emonHP back on.
 
 ## Installing the firmware
 
@@ -35,19 +40,23 @@ The following serial ports will then be available:
 
 ### Microcontroller Firmware
 
-> [!TIP]
-> Most users will use pre-built binaries from releases. You only need to compile from source for features or fixes that are not in a release, or if you developing the firmware.
+> [!NOTE]
+> There are no pre-built releases yet, so for now the firmware must be [compiled from source](#compiling). Once releases are available, most users will use those, and will only need to compile for features or fixes that are not in a release, or if they are developing the firmware.
 
 #### Uploading
 
-When you have the firmware binary available:
-
-- If you have the Raspberry Pi attached to the GPIO pins, in `scripts` run `./flash_pi.sh <path to .elf>`.
-- If you are using an external debugger, run `openocd -f openocd.cfg -c program <path to .elf> verify reset exit`.
-
-To be able to upload `openocd` will need to be installed:
+Uploading needs `openocd`. Install it on the machine that does the flashing (the Pi, if flashing from the Pi):
 
 `sudo apt install openocd -y`
+
+If you compiled the firmware on another computer, copy the `.elf` to the Pi first, for example:
+
+`scp target/thumbv6m-none-eabi/release/emonhp-rs.elf pi@<pi-address>:~/`
+
+When you have the firmware binary available:
+
+- If you have the Raspberry Pi attached to the GPIO pins, in `scripts` on the Pi run `./flash_pi.sh <path to .elf>`. This uses the SWD pins on the 40-pin header (GPIO16 and GPIO20), so no external programmer is needed.
+- If you are using an external debugger, run `openocd -f openocd.cfg -c program <path to .elf> verify reset exit`.
 
 #### Compiling
 
@@ -108,6 +117,18 @@ These steps start from a standard [emonSD image](https://docs.openenergymonitor.
 
     Then, in the local Emoncms (**Setup > EmonHub > Edit config**), set `apikey` in `[[emoncmsorg]]` to your emoncms.org write API key (or `senddata = 0` to log locally only), and set the meter addresses to match your meters. Check **Setup > EmonHub > View log** for errors and **Inputs** for data arriving.
 
+5. **Set up the display and push button.** Install the `emonhp` branch of emonPiLCD, as on the first emonHP, and change the push button to GPIO17:
+
+    ```
+    cd /opt/openenergymonitor/emonPiLCD
+    git fetch && git checkout emonhp
+    sed -i 's/push_btn = Button(4,/push_btn = Button(17,/' emonPiLCD2.py
+    sudo systemctl restart emonPiLCD
+    ```
+
+    > [!WARNING]
+    > emonPiLCD has the push button on GPIO4, which on the emonHP2 is the RS485 transmit pin (UART3 TX). Running emonPiLCD without this change would also stop the Modbus electricity meters being read. The change is local to the Pi, so it needs reapplying after an emonPiLCD update, until emonPiLCD supports emonHP2.
+
 The rest of the setup (device templates, feeds and the My Heatpump app) is the same as for the first emonHP: see the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html). The one difference is the DHW status input: emonHP2 reads it on pin 13, so the input on the `gpio` node is `pin13`, not `pin15`. Use the **DHW Diverter digital (emonHP2)** device template for the `gpio` node, not the v1 **DHW Diverter digital** template. Both log to `heatpump_dhw`.
 
 ### M-Bus power and faults
@@ -127,6 +148,23 @@ picocom -b 115200 <STM32_SERIAL_PORT>
 ```
 
 Exit `picocom` with `Ctrl-A` then `Ctrl-X`.
+
+### Meter tools
+
+The M-Bus and Modbus scripts in [usefulscripts](https://github.com/emoncms/usefulscripts) (on emonSD at `/opt/emoncms/modules/usefulscripts`) are used to scan for meters and set their addresses. They default to the first emonHP's USB readers (`/dev/ttyUSB0` and `/dev/ttyACM0`). On the emonHP2, use:
+
+- M-Bus (`usefulscripts/mbus`): `/dev/ttyAMA5`, entered when asked or set in `config.ini`.
+- Modbus (`usefulscripts/modbus`): `/dev/ttyAMA3`. For `scan.py`, edit `PORT` at the top of the script; `sdm120_set_address.py` asks for the port.
+
+Only one program can use a serial port at a time, so stop emonHub first and start it again afterwards:
+
+```
+sudo systemctl stop emonhub
+# run the scripts
+sudo systemctl start emonhub
+```
+
+See the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html#meter-tools) for what each script does.
 
 ### LEDs
 
