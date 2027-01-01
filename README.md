@@ -117,17 +117,20 @@ These steps start from a standard [emonSD image](https://docs.openenergymonitor.
 
     Then, in the local Emoncms (**Setup > EmonHub > Edit config**), set `apikey` in `[[emoncmsorg]]` to your emoncms.org write API key (or `senddata = 0` to log locally only), and set the meter addresses to match your meters. Check **Setup > EmonHub > View log** for errors and **Inputs** for data arriving.
 
-5. **Set up the display and push button.** Install the `emonhp` branch of emonPiLCD, as on the first emonHP, and change the push button to GPIO17:
+5. **Set up the display and push button.** emonHP2 support is on the `unify-lcd` branch of emonPiLCD, which is still being tested. It shows the emonHP data page automatically when the `heatpump` node is present. The push button GPIO is a setting, `button_gpio`, which defaults to 4 (emonPi2 and the first emonHP); the emonHP2 button is on GPIO17. Switch to the branch, set the button in the local config file, and restart emonPiLCD:
 
     ```
     cd /opt/openenergymonitor/emonPiLCD
-    git fetch && git checkout emonhp
-    sed -i 's/push_btn = Button(4,/push_btn = Button(17,/' emonPiLCD2.py
+    git fetch && git checkout unify-lcd
+    sudo mkdir -p /etc/emonpilcd
+    printf '[general]\nbutton_gpio = 17\n' | sudo tee /etc/emonpilcd/emonpilcd.cfg
     sudo systemctl restart emonPiLCD
     ```
 
-    > [!WARNING]
-    > emonPiLCD has the push button on GPIO4, which on the emonHP2 is the RS485 transmit pin (UART3 TX). Running emonPiLCD without this change would also stop the Modbus electricity meters being read. The change is local to the Pi, so it needs reapplying after an emonPiLCD update, until emonPiLCD supports emonHP2.
+    Settings in `/etc/emonpilcd/emonpilcd.cfg` override the defaults in the repository's `emonPiLCD.cfg`. The file is outside the repository, so emonPiLCD updates don't overwrite it or conflict with it. Don't edit `emonPiLCD.cfg` or `emonPiLCD2.py` in the repository for this.
+
+    > [!NOTE]
+    > On the emonHP2, GPIO4 is the RS485 transmit pin (UART3 TX). If `button_gpio` is left at 4, emonPiLCD detects that UART3 is enabled (`/dev/ttyAMA3` exists) and does not attach the button, so the Modbus meters keep working. It logs an error in `/var/log/emonpilcd/emonpilcd.log` asking for `button_gpio = 17`. If the button does nothing, check for this message.
 
 The rest of the setup (device templates, feeds and the My Heatpump app) is the same as for the first emonHP: see the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html). The one difference is the DHW status input: emonHP2 reads it on pin 13, so the input on the `gpio` node is `pin13`, not `pin15`. Use the **DHW Diverter digital (emonHP2)** device template for the `gpio` node, not the v1 **DHW Diverter digital** template. Both log to `heatpump_dhw`.
 
