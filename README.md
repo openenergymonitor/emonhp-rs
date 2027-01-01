@@ -108,7 +108,7 @@ These steps start from a standard [emonSD image](https://docs.openenergymonitor.
 
     Then, in the local Emoncms (**Setup > EmonHub > Edit config**), set `apikey` in `[[emoncmsorg]]` to your emoncms.org write API key (or `senddata = 0` to log locally only), and set the meter addresses to match your meters. Check **Setup > EmonHub > View log** for errors and **Inputs** for data arriving.
 
-The rest of the setup (device templates, feeds and the My Heatpump app) is the same as for the first emonHP: see the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html).
+The rest of the setup (device templates, feeds and the My Heatpump app) is the same as for the first emonHP: see the [emonHP technical guide](https://docs.openenergymonitor.org/emonhp/technical.html). The one difference is the DHW status input: emonHP2 reads it on pin 13, so the input on the `gpio` node is `pin13`, not `pin15`. Use the **DHW Diverter digital (emonHP2)** device template for the `gpio` node, not the v1 **DHW Diverter digital** template. Both log to `heatpump_dhw`.
 
 ### M-Bus power and faults
 
